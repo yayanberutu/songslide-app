@@ -20,28 +20,47 @@ import (
 	"gorm.io/gorm"
 )
 
+type VoiceData struct {
+	Notation      string            `json:"notation"`
+	Lyric         string            `json:"lyric"`
+	LyricsByVerse map[string]string `json:"lyricsByVerse,omitempty"`
+}
+
+type PartiturLineDraft struct {
+	LineOrder int                  `json:"lineOrder"`
+	Voices    map[string]VoiceData `json:"voices"`
+}
+
 type OmrResult struct {
-	Status                string   `json:"status"`
-	DetectedKeySignature  string   `json:"detectedKeySignature"`
-	DetectedTimeSignature string   `json:"detectedTimeSignature"`
-	NoteCount             int      `json:"noteCount"`
-	MeasureCount          int      `json:"measureCount"`
-	Lines                 []string `json:"lines"`
-	RawNotation           string   `json:"rawNotation"`
-	Warnings              []string `json:"warnings"`
+	Status                string              `json:"status"`
+	NotationType          string              `json:"notationType,omitempty"`
+	DetectedKeySignature  string              `json:"detectedKeySignature"`
+	DetectedTimeSignature string              `json:"detectedTimeSignature"`
+	NoteCount             int                 `json:"noteCount"`
+	MeasureCount          int                 `json:"measureCount"`
+	SystemCount           int                 `json:"systemCount,omitempty"`
+	VoicesDetected        []string            `json:"voicesDetected,omitempty"`
+	PartiturLines         []PartiturLineDraft `json:"partiturLines,omitempty"`
+	Lines                 []string            `json:"lines"`
+	RawNotation           string              `json:"rawNotation"`
+	Warnings              []string            `json:"warnings"`
 }
 
 type PartiturImportResponse struct {
-	Status                string   `json:"status"`
-	RawFileStorageKey     string   `json:"rawFileStorageKey"`
-	OriginalFilename      string   `json:"originalFilename"`
-	DetectedKeySignature  string   `json:"detectedKeySignature"`
-	DetectedTimeSignature string   `json:"detectedTimeSignature"`
-	NoteCount             int      `json:"noteCount"`
-	MeasureCount          int      `json:"measureCount"`
-	Lines                 []string `json:"lines"`
-	RawNotation           string   `json:"rawNotation"`
-	Warnings              []string `json:"warnings"`
+	Status                string              `json:"status"`
+	NotationType          string              `json:"notationType,omitempty"`
+	RawFileStorageKey     string              `json:"rawFileStorageKey"`
+	OriginalFilename      string              `json:"originalFilename"`
+	DetectedKeySignature  string              `json:"detectedKeySignature"`
+	DetectedTimeSignature string              `json:"detectedTimeSignature"`
+	NoteCount             int                 `json:"noteCount"`
+	MeasureCount          int                 `json:"measureCount"`
+	SystemCount           int                 `json:"systemCount,omitempty"`
+	VoicesDetected        []string            `json:"voicesDetected,omitempty"`
+	PartiturLines         []PartiturLineDraft `json:"partiturLines,omitempty"`
+	Lines                 []string            `json:"lines"`
+	RawNotation           string              `json:"rawNotation"`
+	Warnings              []string            `json:"warnings"`
 }
 
 type Handler struct {
@@ -72,6 +91,11 @@ func (h *Handler) ImportPartitur(c *gin.Context) {
 		return
 	}
 
+	if h.db == nil {
+		c.JSON(http.StatusInternalServerError, api.Failed(http.StatusInternalServerError, "Database connection is not initialized"))
+		return
+	}
+
 	var s song.Song
 	if err := h.db.First(&s, "id = ?", songId).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -99,6 +123,11 @@ func (h *Handler) ImportPartitur(c *gin.Context) {
 		return
 	}
 
+	notationType := c.DefaultPostForm("notationType", "staff")
+	if notationType == "" {
+		notationType = "staff"
+	}
+
 	// 1. Read file bytes
 	f, err := file.Open()
 	if err != nil {
@@ -120,8 +149,8 @@ func (h *Handler) ImportPartitur(c *gin.Context) {
 		return
 	}
 
-	// 3. Call OCR service /omr/staff-notation
-	omrResult, err := h.callOcrService(fileBytes, file.Filename)
+	// 3. Call OCR service (/omr/staff-notation or /omr/angka-satb)
+	omrResult, err := h.callOcrService(fileBytes, file.Filename, notationType)
 	if err != nil {
 		c.JSON(http.StatusUnprocessableEntity, api.Failed(http.StatusUnprocessableEntity, "Gagal memproses OMR: "+err.Error()))
 		return
@@ -129,22 +158,33 @@ func (h *Handler) ImportPartitur(c *gin.Context) {
 
 	resp := PartiturImportResponse{
 		Status:                omrResult.Status,
+		NotationType:          omrResult.NotationType,
 		RawFileStorageKey:     storageKey,
 		OriginalFilename:      file.Filename,
 		DetectedKeySignature:  omrResult.DetectedKeySignature,
 		DetectedTimeSignature: omrResult.DetectedTimeSignature,
 		NoteCount:             omrResult.NoteCount,
 		MeasureCount:          omrResult.MeasureCount,
+		SystemCount:           omrResult.SystemCount,
+		VoicesDetected:        omrResult.VoicesDetected,
+		PartiturLines:         omrResult.PartiturLines,
 		Lines:                 omrResult.Lines,
 		RawNotation:           omrResult.RawNotation,
 		Warnings:              omrResult.Warnings,
+	}
+	if resp.NotationType == "" {
+		resp.NotationType = notationType
 	}
 
 	c.JSON(http.StatusOK, api.Success(resp))
 }
 
-func (h *Handler) callOcrService(fileBytes []byte, filename string) (*OmrResult, error) {
-	url := strings.TrimRight(h.ocrServiceURL, "/") + "/omr/staff-notation"
+func (h *Handler) callOcrService(fileBytes []byte, filename string, notationType string) (*OmrResult, error) {
+	endpoint := "/omr/staff-notation"
+	if notationType == "angka" {
+		endpoint = "/omr/angka-satb"
+	}
+	url := strings.TrimRight(h.ocrServiceURL, "/") + endpoint
 
 	body := &bytes.Buffer{}
 	writer := multipart.NewWriter(body)

@@ -6,4 +6,5 @@ python-multipart>=0.0.9
 Pillow>=10.0.0
 pypdfium2>=4.0.0
 music21>=9.0.0
+scipy>=1.15.0
 # Note: For production deep-learning OMR, install oemer (and its torch/onnx dependencies)

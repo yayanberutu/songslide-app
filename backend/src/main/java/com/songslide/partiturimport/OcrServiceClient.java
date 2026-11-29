@@ -23,6 +23,14 @@ public class OcrServiceClient {
     }
 
     public PartiturOmrResult extractStaffNotation(byte[] fileBytes, String originalFilename) {
+        return callOcrEndpoint("/omr/staff-notation", fileBytes, originalFilename);
+    }
+
+    public PartiturOmrResult extractAngkaSatb(byte[] fileBytes, String originalFilename) {
+        return callOcrEndpoint("/omr/angka-satb", fileBytes, originalFilename);
+    }
+
+    private PartiturOmrResult callOcrEndpoint(String uri, byte[] fileBytes, String originalFilename) {
         try {
             MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
             ByteArrayResource fileResource = new ByteArrayResource(fileBytes) {
@@ -34,7 +42,7 @@ public class OcrServiceClient {
             body.add("file", fileResource);
 
             PartiturOmrResult result = restClient.post()
-                    .uri("/omr/staff-notation")
+                    .uri(uri)
                     .contentType(MediaType.MULTIPART_FORM_DATA)
                     .body(body)
                     .retrieve()

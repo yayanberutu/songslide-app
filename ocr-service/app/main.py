@@ -5,6 +5,8 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from app.omr.engine import is_oemer_available, process_staff_notation
+from app.angka_ocr.models import AngkaSatbOmrResponse
+from app.angka_ocr.pipeline import process_angka_satb
 
 
 def is_ocr_enabled() -> bool:
@@ -87,3 +89,20 @@ async def omr_staff_notation(file: UploadFile = File(...)) -> StaffNotationOmrRe
     )
 
     return StaffNotationOmrResponse(**result)
+
+
+@app.post("/omr/angka-satb", response_model=AngkaSatbOmrResponse)
+async def omr_angka_satb(file: UploadFile = File(...)) -> AngkaSatbOmrResponse:
+    """Extracts SATB notasi angka from an uploaded image (PNG/JPEG) or multi-page PDF,
+    converting it into SongSlide multi-voice draft format."""
+    file_bytes = await file.read()
+    filename = file.filename or "partitur.png"
+    content_type = file.content_type
+
+    result = process_angka_satb(
+        file_bytes=file_bytes,
+        filename=filename,
+        content_type=content_type,
+    )
+
+    return AngkaSatbOmrResponse(**result)

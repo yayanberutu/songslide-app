@@ -1,21 +1,31 @@
 import { ApiError, apiUrl, type ApiResponse } from "@/lib/api-client";
+import type { PartiturLine } from "@/lib/arrangement-api";
 
 export type PartiturImportResult = {
   status: string;
+  notationType?: "staff" | "angka";
   rawFileStorageKey: string;
   originalFilename: string;
   detectedKeySignature: string;
   detectedTimeSignature: string;
-  noteCount: number;
-  measureCount: number;
+  noteCount?: number;
+  measureCount?: number;
+  systemCount?: number;
+  voicesDetected?: string[];
+  partiturLines?: PartiturLine[];
   lines: string[];
   rawNotation: string;
   warnings: string[];
 };
 
-export async function importPartitur(songId: string, file: File): Promise<PartiturImportResult> {
+export async function importPartitur(
+  songId: string,
+  file: File,
+  notationType: "staff" | "angka" = "staff"
+): Promise<PartiturImportResult> {
   const formData = new FormData();
   formData.append("file", file);
+  formData.append("notationType", notationType);
 
   const response = await fetch(apiUrl(`/api/songs/${songId}/partitur-import`), {
     method: "POST",
