@@ -90,6 +90,27 @@ def test_converter_eighth_notes_beaming():
     assert res["lines"] == ["| [1 2] 3 4 . ||"]
 
 
+def test_converter_dotted_quarter_followed_by_eighth_note():
+    # Dotted quarter (1.5) followed by eighth note (0.5), then half note (2.0)
+    xml = create_sample_musicxml(
+        key_fifths=0,
+        notes=[("C4", 1.5), ("D4", 0.5), ("E4", 2.0)],
+    )
+    res = musicxml_to_jianpu(xml)
+    # Must emit `1 [. 2]` for the dotted rhythm and `3 .` for the half note, NOT collapsing to `1 .`
+    assert res["lines"] == ["| 1 [. 2] 3 . ||"]
+
+
+def test_converter_standalone_dotted_quarter_note():
+    # Dotted quarter (1.5) followed by eighth rest (0.5), then half note (2.0)
+    xml = create_sample_musicxml(
+        key_fifths=0,
+        notes=[("C4", 1.5), ("REST", 0.5), ("E4", 2.0)],
+    )
+    res = musicxml_to_jianpu(xml)
+    assert res["lines"] == ["| 1 [.] 0 3 . ||"]
+
+
 def test_converter_empty_score_raises_value_error():
     s = music21.stream.Score()
     p = music21.stream.Part()

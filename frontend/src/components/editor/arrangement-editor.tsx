@@ -87,10 +87,49 @@ export function ArrangementEditor({ songId }: ArrangementEditorProps) {
           ? existingSection.enabledVoices
           : [...existingSection.enabledVoices, voiceId];
 
+        // Merge imported lines into existing lines by index, preserving other voices
+        const maxLines = Math.max(existingSection.lines.length, importedLines.length);
+        const mergedLines: PartiturLine[] = Array.from({ length: maxLines }, (_, i) => {
+          const existingLine = existingSection.lines[i];
+          const hasImportedNotation = i < importedLines.length;
+          const importedNotation = hasImportedNotation ? importedLines[i] : "";
+
+          if (existingLine) {
+            const existingVoice = existingLine.voices?.[voiceId];
+            return {
+              ...existingLine,
+              lineOrder: i + 1,
+              voices: {
+                ...existingLine.voices,
+                ...(hasImportedNotation
+                  ? {
+                      [voiceId]: {
+                        notation: importedNotation,
+                        lyric: existingVoice?.lyric ?? "",
+                        lyricsByVerse: existingVoice?.lyricsByVerse ?? {}
+                      }
+                    }
+                  : {})
+              }
+            };
+          }
+
+          return {
+            lineOrder: i + 1,
+            voices: {
+              [voiceId]: {
+                notation: importedNotation,
+                lyric: "",
+                lyricsByVerse: {}
+              }
+            }
+          };
+        });
+
         const updatedSection: PartiturSection = {
           ...existingSection,
           enabledVoices,
-          lines: mappedLines
+          lines: mergedLines
         };
 
         return {

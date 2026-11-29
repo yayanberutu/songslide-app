@@ -194,6 +194,11 @@ export function PartiturImportModal({
                       dengan partitur asli karena kesalahan deteksi nada dasar akan mengubah
                       seluruh mapping not angka secara sistematis.
                     </p>
+                    <p className="leading-relaxed text-amber-800">
+                      <em>Catatan Nada Dasar:</em> Deteksi key signature pada notasi balok mengasumsikan tangga nada mayor secara default.
+                      Jika partitur asli bertangga nada minor (misalnya A minor berbanding C mayor),
+                      mapping nada angka (Do) akan bergeser ke tangga nada relatif mayornya.
+                    </p>
                   </div>
                 </div>
               </div>

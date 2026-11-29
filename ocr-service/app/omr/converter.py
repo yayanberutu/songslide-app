@@ -104,10 +104,28 @@ def convert_measure_tokens(elements: list[Any], tonic_midi: int) -> list[str]:
             if abs(ql - 1.0) < 0.01:
                 tokens.append(f"{degree}{fermata}")
             elif abs(ql - 1.5) < 0.01:
-                # Dotted quarter note (1 beat + half beat extension)
-                tokens.append(f"{degree}{fermata} .")
+                # Dotted quarter note (1.5 beats)
+                # Check if followed by an eighth note (0.5 beats) to form standard [ . note ] beam
+                if (
+                    i + 1 < n
+                    and isinstance(elements[i + 1], note.Note)
+                    and abs(float(elements[i + 1].quarterLength) - 0.5) < 0.01
+                ):
+                    next_el = elements[i + 1]
+                    next_fermata = "^" if element_has_fermata(next_el) else ""
+                    next_degree = pitch_to_jianpu(next_el.pitch.midi, tonic_midi)
+                    tokens.append(f"{degree}{fermata}")
+                    tokens.append(f"[. {next_degree}{next_fermata}]")
+                    i += 2
+                    continue
+                else:
+                    # Standalone dotted quarter note: 1 beat note + half-beat beamed extension dot
+                    tokens.append(f"{degree}{fermata}")
+                    tokens.append("[.]")
+                    i += 1
+                    continue
             elif abs(ql - 2.0) < 0.01:
-                # Half note: note + 1 hold dot
+                # Half note: note + 1 hold dot (2 whole beats)
                 tokens.append(f"{degree}{fermata} .")
             elif abs(ql - 3.0) < 0.01:
                 # Dotted half note: note + 2 hold dots
@@ -227,7 +245,7 @@ def musicxml_to_jianpu(musicxml_content: str | bytes) -> dict[str, Any]:
     raw_notation = "\n".join(lines)
     warnings = [
         "Hasil konversi otomatis dari OMR perlu dicek manual sebelum disimpan.",
-        f"Key signature terdeteksi: {detected_key}. Jika tidak sesuai dengan partitur asli, mapping digit nada akan bergeser."
+        f"Key signature terdeteksi: {detected_key}. Partitur tanpa penanda mode eksplisit diasumsikan bertangga nada major. Jika lagu bertangga nada minor (atau mode lain), periksa dan sesuaikan nada dasar agar mapping nada angka (Do) tidak bergeser."
     ]
 
     return {
