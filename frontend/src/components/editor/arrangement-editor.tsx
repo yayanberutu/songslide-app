@@ -158,6 +158,57 @@ export function ArrangementEditor({ songId }: ArrangementEditorProps) {
     );
   }, []);
 
+  const handleApplyMultiVoiceDraft = useCallback(
+    (importedLines: PartiturLine[], voicesDetected: string[], detectedKey: string) => {
+      const activeVoices =
+        voicesDetected && voicesDetected.length > 0
+          ? voicesDetected
+          : ["sopran", "alto", "tenor", "bass"];
+
+      setContent((current) => {
+        const partiturIndex = current.sections.findIndex((s) => s.type === "PARTITUR");
+
+        if (partiturIndex >= 0) {
+          const existingSection = current.sections[partiturIndex] as PartiturSection;
+          const enabledVoicesSet = new Set([...existingSection.enabledVoices, ...activeVoices]);
+          const enabledVoices = Array.from(enabledVoicesSet);
+
+          const updatedSection: PartiturSection = {
+            ...existingSection,
+            enabledVoices,
+            lines: importedLines
+          };
+
+          return {
+            ...current,
+            sections: current.sections.map((sec, idx) => (idx === partiturIndex ? updatedSection : sec))
+          };
+        } else {
+          const newSection: PartiturSection = {
+            id: `partitur-${Date.now()}`,
+            type: "PARTITUR",
+            label: "Partitur (Hasil Import Notasi Angka SATB)",
+            enabledVoices: activeVoices,
+            lines: importedLines
+          };
+
+          return {
+            ...current,
+            sections: [...current.sections, newSection]
+          };
+        }
+      });
+
+      setSavedMessage(null);
+      setImportNotification(
+        `Hasil import Notasi Angka SATB (${detectedKey}) berhasil diterapkan sebagai draft pada suara ${activeVoices
+          .map((v) => v.toUpperCase())
+          .join(", ")}. Silakan periksa notasi dan lirik lalu klik 'Simpan Perubahan'.`
+      );
+    },
+    []
+  );
+
   useEffect(() => {
     async function loadEditor() {
       setLoading(true);
@@ -289,10 +340,10 @@ export function ArrangementEditor({ songId }: ArrangementEditorProps) {
             <Button
               type="button"
               onClick={() => setIsImportModalOpen(true)}
-              title="Import partitur notasi balok via OMR"
+              title="Import partitur notasi balok atau notasi angka SATB"
             >
               <span className="mr-1.5">🎼</span>
-              Import Notasi Balok
+              Import Partitur
             </Button>
             <Button
               type="button"
@@ -407,6 +458,7 @@ export function ArrangementEditor({ songId }: ArrangementEditorProps) {
         onClose={() => setIsImportModalOpen(false)}
         songId={songId}
         onApplyDraft={handleApplyDraft}
+        onApplyMultiVoiceDraft={handleApplyMultiVoiceDraft}
       />
     </section>
   );

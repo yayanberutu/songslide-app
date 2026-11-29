@@ -79,6 +79,50 @@ class PartiturImportControllerIntegrationTests {
                 os.write(bytes);
             }
         });
+        ocrServer.createContext("/omr/angka-satb", exchange -> {
+            String response = """
+                    {
+                      "status": "COMPLETED",
+                      "notationType": "angka",
+                      "detectedKeySignature": "C",
+                      "detectedTimeSignature": "4/4",
+                      "systemCount": 1,
+                      "voicesDetected": ["sopran", "alto", "tenor", "bass"],
+                      "partiturLines": [
+                        {
+                          "lineOrder": 1,
+                          "voices": {
+                            "sopran": {
+                              "notation": "| 1 . 3 5 |",
+                              "lyric": "The Lord bless you"
+                            },
+                            "alto": {
+                              "notation": "| 1 . 1 3 |",
+                              "lyric": ""
+                            },
+                            "tenor": {
+                              "notation": "| 3 . 5 1' |",
+                              "lyric": ""
+                            },
+                            "bass": {
+                              "notation": "| 1, . 1, 1, |",
+                              "lyric": "The Lord bless you"
+                            }
+                          }
+                        }
+                      ],
+                      "lines": ["| 1 . 3 5 |"],
+                      "rawNotation": "| 1 . 3 5 |",
+                      "warnings": []
+                    }
+                    """;
+            byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        });
         ocrServer.start();
     }
 
@@ -140,6 +184,30 @@ class PartiturImportControllerIntegrationTests {
                 .andExpect(jsonPath("$.data.detectedTimeSignature").value("4/4"))
                 .andExpect(jsonPath("$.data.lines[0]").value("| 1 2 3 4 ||"))
                 .andExpect(jsonPath("$.data.warnings[0]").value("Hasil konversi otomatis dari OMR perlu dicek manual sebelum disimpan."));
+    }
+
+    @Test
+    void importPartitur_angkaSatb_success() throws Exception {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "partitur_satb.pdf",
+                MediaType.APPLICATION_PDF_VALUE,
+                "fake-pdf-bytes".getBytes(StandardCharsets.UTF_8)
+        );
+
+        mockMvc.perform(multipart("/api/songs/{songId}/partitur-import", song.getId())
+                        .file(file)
+                        .param("notationType", "angka")
+                        .contextPath("/api"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.data.notationType").value("angka"))
+                .andExpect(jsonPath("$.data.detectedKeySignature").value("C"))
+                .andExpect(jsonPath("$.data.systemCount").value(1))
+                .andExpect(jsonPath("$.data.voicesDetected[0]").value("sopran"))
+                .andExpect(jsonPath("$.data.partiturLines[0].voices.sopran.notation").value("| 1 . 3 5 |"))
+                .andExpect(jsonPath("$.data.partiturLines[0].voices.sopran.lyric").value("The Lord bless you"));
     }
 
     @Test

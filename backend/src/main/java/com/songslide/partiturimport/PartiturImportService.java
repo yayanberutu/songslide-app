@@ -36,7 +36,7 @@ public class PartiturImportService {
     }
 
     @Transactional
-    public PartiturImportResponse importPartitur(UUID songId, MultipartFile file) {
+    public PartiturImportResponse importPartitur(UUID songId, MultipartFile file, String notationType) {
         Song song = songRepository.findById(songId)
                 .orElseThrow(() -> new ResourceNotFoundException("Song not found: " + songId));
 
@@ -71,21 +71,33 @@ public class PartiturImportService {
         storageService.save(storageKey, content);
 
         // 2. Call OCR service for OMR conversion
-        PartiturOmrResult omrResult = ocrClient.extractStaffNotation(content, originalFilename);
+        boolean isAngka = "angka".equalsIgnoreCase(notationType);
+        PartiturOmrResult omrResult = isAngka
+                ? ocrClient.extractAngkaSatb(content, originalFilename)
+                : ocrClient.extractStaffNotation(content, originalFilename);
 
         // 3. Return draft response (does not persist directly to arrangement)
         return new PartiturImportResponse(
                 omrResult.status(),
+                omrResult.notationType() != null ? omrResult.notationType() : (isAngka ? "angka" : "staff"),
                 storageKey,
                 originalFilename,
                 omrResult.detectedKeySignature(),
                 omrResult.detectedTimeSignature(),
                 omrResult.noteCount(),
                 omrResult.measureCount(),
+                omrResult.systemCount(),
+                omrResult.voicesDetected(),
+                omrResult.partiturLines(),
                 omrResult.lines(),
                 omrResult.rawNotation(),
                 omrResult.warnings()
         );
+    }
+
+    @Transactional
+    public PartiturImportResponse importPartitur(UUID songId, MultipartFile file) {
+        return importPartitur(songId, file, "staff");
     }
 
     private String getExtension(String filename) {

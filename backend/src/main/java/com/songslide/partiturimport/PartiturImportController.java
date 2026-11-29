@@ -24,8 +24,9 @@ public class PartiturImportController {
     )
     public ApiResponse<PartiturImportResponse> importPartitur(
             @PathVariable UUID songId,
-            @RequestPart("file") MultipartFile file
+            @RequestPart("file") MultipartFile file,
+            @org.springframework.web.bind.annotation.RequestParam(value = "notationType", defaultValue = "staff") String notationType
     ) {
-        return ApiResponse.success(importService.importPartitur(songId, file));
+        return ApiResponse.success(importService.importPartitur(songId, file, notationType));
     }
 }
